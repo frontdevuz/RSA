@@ -1,14 +1,24 @@
-# RSA
+# RSA — o'quv dasturi
 
-Educational RSA encryption and decryption demo in Python.
+Python'da yozilgan interaktiv RSA namuna dasturi. Kalitlarni yaratishni,
+son yoki matnni shifrlashni va deshifrlashni qadamma-qadam tushuntiradi.
 
-Run with:
+## Ishga tushirish
 
 ```bash
 python rsa_demo.py
 ```
 
-Choose `1` to encrypt and decrypt a number, or `2` to work with text.
+`p` va `q` uchun 17 dan 997 gacha bo'lgan turli tub sonlarni kiriting.
+Qiymat so'ralganda Enter bossangiz, dastur misol sifatida `p=61` va `q=53`
+dan foydalanadi. Keyin `1` ni tanlab son yoki `2` ni tanlab matn kiriting.
 
-This implementation uses a small fixed key for learning purposes only. Do not
-use it to protect real sensitive data.
+## Dastur nimalarni ko'rsatadi?
+
+- `n = p * q` va `phi(n) = (p-1) * (q-1)` hisoblarini;
+- ochiq kalitdagi `e` hamda yopiq kalitdagi `d` qanday topilishini;
+- `c = m^e mod n` shifrlash va `m = c^d mod n` deshifrlash formulalarini;
+- matnning UTF-8 baytlarga aylanishi va qayta matnga tiklanishini.
+
+Bu kichik sonlar va baytlarni alohida shifrlashdan foydalanadigan o'quv
+namunasidir; haqiqiy maxfiy ma'lumotlarni himoyalash uchun ishlatmang.
