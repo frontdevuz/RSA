@@ -5,7 +5,7 @@ from math import gcd, isqrt
 
 DEFAULT_P = 61
 DEFAULT_Q = 53
-MIN_DEMO_PRIME = 17
+MIN_DEMO_PRIME = 2
 MAX_DEMO_PRIME = 997
 
 
@@ -61,11 +61,10 @@ def create_key(p: int, q: int) -> RSAKey:
         raise ValueError("p va q bir-biridan farqli bo'lishi kerak.")
 
     n = p * q
-    if n <= 255:
-        raise ValueError("Matn baytlarini shifrlash uchun p*q 255 dan katta bo'lishi kerak.")
-
     phi = (p - 1) * (q - 1)
-    e = next(candidate for candidate in range(3, phi, 2) if gcd(candidate, phi) == 1)
+    e = 3
+    while gcd(e, phi) != 1:
+        e += 2
     d = modular_inverse(e, phi)
     return RSAKey(p=p, q=q, n=n, phi=phi, e=e, d=d)
 
@@ -85,18 +84,35 @@ def decrypt_number(value: int, key: RSAKey) -> int:
 
 
 def encrypt_text(text: str, key: RSAKey) -> list[int]:
-    """Matnni UTF-8 baytlariga ajratib, har bir baytni alohida shifrlaydi."""
-    return [encrypt_number(byte, key) for byte in text.encode("utf-8")]
+    """UTF-8 baytlarini modulga sig'adigan kichik bit bo'laklari bilan shifrlaydi."""
+    block_width = min(8, key.n.bit_length() - 1)
+    blocks_per_byte = (8 + block_width - 1) // block_width
+    ciphertext = []
+
+    for byte in text.encode("utf-8"):
+        byte_bits = f"{byte:08b}".ljust(blocks_per_byte * block_width, "0")
+        for start in range(0, len(byte_bits), block_width):
+            block = int(byte_bits[start : start + block_width], 2)
+            ciphertext.append(encrypt_number(block, key))
+
+    return ciphertext
 
 
 def decrypt_text(ciphertext: list[int], key: RSAKey) -> str:
-    """Shifrlangan baytlarni ochib, UTF-8 matn ko'rinishiga qaytaradi."""
+    """Bit bo'laklarini ochib, asl UTF-8 matnni qayta tiklaydi."""
+    block_width = min(8, key.n.bit_length() - 1)
+    blocks_per_byte = (8 + block_width - 1) // block_width
+    if len(ciphertext) % blocks_per_byte:
+        raise ValueError("Matn shifrining bloklari to'liq emas.")
+
     decrypted_bytes = bytearray()
-    for block in ciphertext:
-        byte = decrypt_number(block, key)
-        if byte > 255:
-            raise ValueError("Shifrdan bayt bo'lmagan qiymat olindi.")
-        decrypted_bytes.append(byte)
+    for start in range(0, len(ciphertext), blocks_per_byte):
+        byte_bits = "".join(
+            f"{decrypt_number(block, key):0{block_width}b}"
+            for block in ciphertext[start : start + blocks_per_byte]
+        )
+        decrypted_bytes.append(int(byte_bits[:8], 2))
+
     return decrypted_bytes.decode("utf-8")
 
 
@@ -155,15 +171,20 @@ def run_number_demo(key: RSAKey) -> None:
 def run_text_demo(key: RSAKey) -> None:
     text = input("\nShifrlanadigan matnni kiriting (misol: Salom, O'zbekiston!): ")
     source_bytes = list(text.encode("utf-8"))
+    block_width = min(8, key.n.bit_length() - 1)
     ciphertext = encrypt_text(text, key)
     decrypted = decrypt_text(ciphertext, key)
 
     print("\n2-QISM: MATNNI SHIFRLASH VA DESHIFRLASH")
     print(f"1-qadam: asl matn = {text!r}.")
     print(f"2-qadam: matn UTF-8 baytlariga aylandi = {source_bytes}.")
-    print("3-qadam: baytlarning har biri c = m^e mod n formulasi bilan shifrlanadi.")
+    print(
+        f"3-qadam: har bir bayt {block_width} bitli bo'laklarga bo'linadi "
+        "(bo'laklar n dan kichik bo'lishi uchun)."
+    )
+    print("4-qadam: bo'laklar c = m^e mod n formulasi bilan shifrlanadi.")
     print(f"         Shifrlangan sonlar = {ciphertext}.")
-    print("4-qadam: yopiq kalit bilan sonlar ochilib, baytlar matnga birlashtiriladi.")
+    print("5-qadam: yopiq kalit bilan sonlar ochilib, baytlar matnga birlashtiriladi.")
     print(f"\nTekshiruv: deshifrlangan matn = {decrypted!r}.")
 
 
@@ -177,7 +198,7 @@ def main() -> None:
     )
     print(
         f"\np va q uchun {MIN_DEMO_PRIME}-{MAX_DEMO_PRIME} oralig'idagi "
-        "ikkita turli tub son kiriting."
+        "ikkita turli tub son kiriting. Eng kichigi 2 va 3."
     )
     print(
         f"Enter bossangiz, tayyor misol ishlatiladi: p={DEFAULT_P}, q={DEFAULT_Q}."
@@ -197,7 +218,10 @@ def main() -> None:
     print("2. NIMANI SHIFRLAYMIZ?")
     print("  1 — son (misol: 123)")
     print("  2 — matn (misol: Salom, O'zbekiston!)")
-    print("Son bevosita shifrlanadi; matn avval UTF-8 baytlariga aylantiriladi.")
+    print(
+        "Son bevosita shifrlanadi; matn UTF-8 baytlariga, so'ng modulga "
+        "sig'adigan bit bo'laklariga aylantiriladi."
+    )
     choice = input("Tanlang (1=son, 2=matn): ").strip()
 
     try:
@@ -213,8 +237,8 @@ def main() -> None:
         return
 
     print(
-        "\nMuhim: bu kichik kalitli, baytlarni alohida shifrlaydigan "
-        "o'quv namunasidir. Haqiqiy maxfiy ma'lumotlar uchun ishlatmang."
+        "\nMuhim: kichik tub sonlar faqat o'quv uchun. RSA bu holda "
+        "xavfsiz emas; haqiqiy maxfiy ma'lumotlar uchun ishlatmang."
     )
 
 
